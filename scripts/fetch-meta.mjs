@@ -32,7 +32,9 @@ const ACCOUNT_ID = process.env.META_ACCOUNT_ID || 'act_1304695957188832' // Home
 const API_VERSION = process.env.META_API_VERSION || 'v21.0'
 const PROJECT = process.env.PROJECT_NAME || 'Lagoon Resort'
 const MIN_DATE = process.env.MIN_DATE || '2026-07-01' // ignore older, unrelated flights
-const LOOKBACK_DAYS = Number(process.env.LOOKBACK_DAYS || 120)
+// 0 = no rolling cutoff: the window always starts at MIN_DATE, so "Всё время"
+// never drifts forward (a fixed lookback silently cut the first weeks, 25.11.2026).
+const LOOKBACK_DAYS = Number(process.env.LOOKBACK_DAYS || 0)
 const PRIMARY_LEAD_TYPE = process.env.LEAD_TYPE || 'lead' // locked after cross-check
 const PLAN = {
   budget: Number(process.env.PLAN_BUDGET || 6000),
@@ -232,8 +234,8 @@ async function main() {
   await fs.mkdir(path.dirname(OUT_FILE), { recursive: true })
 
   const until = new Date()
-  const sinceD = new Date(until.getTime() - LOOKBACK_DAYS * 86400000)
-  const since = ymd(sinceD) < MIN_DATE ? MIN_DATE : ymd(sinceD)
+  const sinceD = LOOKBACK_DAYS > 0 ? ymd(new Date(until.getTime() - LOOKBACK_DAYS * 86400000)) : MIN_DATE
+  const since = sinceD < MIN_DATE ? MIN_DATE : sinceD
   const timeRange = JSON.stringify({ since, until: ymd(until) })
   console.log(`▶ Account ${ACCOUNT_ID} · window ${since} → ${ymd(until)}`)
 
